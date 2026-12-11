@@ -21,9 +21,43 @@ public class MainActivity extends Activity {
  card("Изображения","Создавай фотографии и иллюстрации",()->studio("Изображения"));
  card("Видео","Оживляй идеи и фотографии",()->studio("Видео"));
  card("Музыка","Создавай аудио и музыку",()->studio("Музыка"));
- card("AI-чат","Общайся с помощником",()->studio("AI-чат"));
+ card("AI-чат","Общайся с помощником",()->chat());
  card("Шаблоны","Готовые творческие сценарии",()->studio("Шаблоны"));
  card("Профиль","История и кредиты — в разработке",()->studio("Профиль"));}
  private void studio(String name){base();Button back=new Button(this);back.setText("Назад");back.setOnClickListener(v->home());root.addView(back);root.addView(text(name,30));EditText input=new EditText(this);input.setHint("Опиши свою идею");input.setTextColor(Color.WHITE);input.setHintTextColor(0xffaaa4bb);input.setMinLines(3);root.addView(input);TextView status=text("Демонстрационная версия. AI-сервер ещё не подключён.",16);root.addView(status);Button generate=new Button(this);generate.setText("Генерация пока недоступна");generate.setEnabled(false);root.addView(generate);}
+ private void chat(){
+  base();
+  Button back=new Button(this);back.setText("Назад");back.setOnClickListener(v->home());root.addView(back);
+  root.addView(text("AI-чат",30));
+  EditText token=new EditText(this);token.setHint("Токен доступа ZEUS");token.setTextColor(Color.WHITE);token.setHintTextColor(0xffaaa4bb);token.setInputType(129);root.addView(token);
+  EditText input=new EditText(this);input.setHint("Напиши сообщение");input.setTextColor(Color.WHITE);input.setHintTextColor(0xffaaa4bb);input.setMinLines(2);root.addView(input);
+  Button send=new Button(this);send.setText("Отправить");root.addView(send);
+  TextView status=text("",16);root.addView(status);
+  LinearLayout history=new LinearLayout(this);history.setOrientation(1);root.addView(history);
+  send.setOnClickListener(v->{
+   String message=input.getText().toString().trim(), access=token.getText().toString().trim();
+   if(message.isEmpty()||access.isEmpty()){status.setText("Введите токен и сообщение.");return;}
+   if(message.length()>8000){status.setText("Сообщение слишком длинное.");return;}
+   send.setEnabled(false);status.setText("ZEUS AI думает…");history.addView(text("Вы: "+message,17));input.setText("");
+   new Thread(()->{
+    String answer; java.net.HttpURLConnection c=null;
+    try{
+     c=(java.net.HttpURLConnection)new java.net.URL("https://zeus-ai-api-svz8.onrender.com/api/chat").openConnection();
+     c.setRequestMethod("POST");c.setInstanceFollowRedirects(false);c.setConnectTimeout(90000);c.setReadTimeout(150000);c.setDoOutput(true);
+     c.setRequestProperty("Authorization","Bearer "+access);c.setRequestProperty("Content-Type","application/json; charset=utf-8");
+     byte[] body=new org.json.JSONObject().put("message",message).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+     try(java.io.OutputStream out=c.getOutputStream()){out.write(body);}
+     int result=c.getResponseCode();
+     if(result!=200){answer=result==401?"Неверный токен доступа.":"Ошибка сервера: "+result;}
+     else{
+      java.io.ByteArrayOutputStream buffer=new java.io.ByteArrayOutputStream();
+      try(java.io.InputStream in=c.getInputStream()){byte[] bytes=new byte[4096];int n;while((n=in.read(bytes))!=-1){buffer.write(bytes,0,n);}}
+      answer=new org.json.JSONObject(buffer.toString("UTF-8")).optString("reply","");if(answer.trim().isEmpty())answer="Сервер вернул пустой ответ.";
+     }
+    }catch(Exception e){answer="Не удалось подключиться. Проверьте интернет и повторите.";}finally{if(c!=null)c.disconnect();}
+    final String reply=answer;runOnUiThread(()->{history.addView(text("ZEUS AI: "+reply,17));status.setText("");send.setEnabled(true);});
+   }).start();
+  });
+ }
  @Override public void onCreate(Bundle state){super.onCreate(state);home();}
 }
