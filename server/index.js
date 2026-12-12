@@ -86,6 +86,7 @@ const server = http.createServer(async (req, res) => {
       });
 
       if (!response.ok) {
+        console.error('OpenAI request failed', { status: response.status, requestId: response.headers.get('x-request-id') });
         return send(response.status === 429 ? 429 : 502, {
           error: 'ai_request_failed',
           upstream_status: response.status
@@ -102,7 +103,8 @@ const server = http.createServer(async (req, res) => {
 
       return send(200, { reply });
 
-    } catch {
+    } catch (err) {
+      console.error('Chat request failed', { name: err?.name, code: err?.cause?.code });
       return send(500, { error: 'server_error' });
     }
   }
