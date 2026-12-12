@@ -2,7 +2,7 @@ import http from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 
 const port = Number(process.env.PORT || 3000);
-const apiKey = process.env.OPENAI_API_KEY;
+const apiKey = process.env.OPENAI_API_KEY?.trim();
 const token = process.env.ZEUS_ACCESS_TOKEN;
 
 function authorized(req) {
@@ -86,7 +86,9 @@ const server = http.createServer(async (req, res) => {
       });
 
       if (!response.ok) {
-        console.error('OpenAI request failed', { status: response.status, requestId: response.headers.get('x-request-id') });
+        const failure = await response.json().catch(() => ({}));
+        const safeCode = value => typeof value === 'string' && /^[a-zA-Z0-9_]{1,80}$/.test(value) ? value : 'unknown';
+        console.error('OpenAI request failed', { status: response.status, code: safeCode(failure.error?.code), type: safeCode(failure.error?.type), requestId: response.headers.get('x-request-id') });
         return send(response.status === 429 ? 429 : 502, {
           error: 'ai_request_failed',
           upstream_status: response.status
