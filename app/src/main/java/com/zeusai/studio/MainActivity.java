@@ -25,11 +25,13 @@ public class MainActivity extends Activity {
  card("Шаблоны","Готовые творческие сценарии",()->studio("Шаблоны"));
  card("Профиль","История и кредиты — в разработке",()->studio("Профиль"));}
  private void studio(String name){base();Button back=new Button(this);back.setText("Назад");back.setOnClickListener(v->home());root.addView(back);root.addView(text(name,30));EditText input=new EditText(this);input.setHint("Опиши свою идею");input.setTextColor(Color.WHITE);input.setHintTextColor(0xffaaa4bb);input.setMinLines(3);root.addView(input);TextView status=text("Демонстрационная версия. AI-сервер ещё не подключён.",16);root.addView(status);Button generate=new Button(this);generate.setText("Генерация пока недоступна");generate.setEnabled(false);root.addView(generate);}
+ private String savedAccess = "";
  private void chat(){
   base();
   Button back=new Button(this);back.setText("Назад");back.setOnClickListener(v->home());root.addView(back);
   root.addView(text("AI-чат",30));
-  EditText token=new EditText(this);token.setHint("Токен доступа ZEUS");token.setTextColor(Color.WHITE);token.setHintTextColor(0xffaaa4bb);token.setInputType(129);root.addView(token);
+  EditText token=new EditText(this);token.setHint("Токен доступа ZEUS");token.setTextColor(Color.WHITE);token.setHintTextColor(0xffaaa4bb);token.setInputType(129);root.addView(token); token.setText(savedAccess); token.setVisibility(savedAccess.isEmpty()?View.VISIBLE:View.GONE);
+  Button reset=new Button(this);reset.setText("Сменить пароль доступа");root.addView(reset);reset.setOnClickListener(v->{savedAccess="";getPreferences(MODE_PRIVATE).edit().remove("access").apply();token.setText("");token.setVisibility(View.VISIBLE);});
   EditText input=new EditText(this);input.setHint("Напиши сообщение");input.setTextColor(Color.WHITE);input.setHintTextColor(0xffaaa4bb);input.setMinLines(2);root.addView(input);
   Button send=new Button(this);send.setText("Отправить");root.addView(send);
   TextView status=text("",16);root.addView(status);
@@ -55,9 +57,9 @@ public class MainActivity extends Activity {
       answer=new org.json.JSONObject(buffer.toString("UTF-8")).optString("reply","");if(answer.trim().isEmpty())answer="Сервер вернул пустой ответ.";
      }
     }catch(Exception e){answer="Не удалось подключиться. Проверьте интернет и повторите.";}finally{if(c!=null)c.disconnect();}
-    final String reply=answer;runOnUiThread(()->{history.addView(text("ZEUS AI: "+reply,17));status.setText("");send.setEnabled(true);});
+    final String reply=answer;runOnUiThread(()->{if(reply.equals("Неверный токен доступа.")){savedAccess="";getPreferences(MODE_PRIVATE).edit().remove("access").apply();token.setVisibility(View.VISIBLE);}else if(!reply.startsWith("Ошибка сервера")&&!reply.startsWith("Не удалось")&&!reply.startsWith("Сервер вернул")){savedAccess=access;getPreferences(MODE_PRIVATE).edit().putString("access",access).apply();token.setVisibility(View.GONE); }history.addView(text("ZEUS AI: "+reply,17));status.setText("");send.setEnabled(true);});
    }).start();
   });
  }
- @Override public void onCreate(Bundle state){super.onCreate(state);home();}
+ @Override public void onCreate(Bundle state){super.onCreate(state);savedAccess=getPreferences(MODE_PRIVATE).getString("access","");home();}
 }
